@@ -1,0 +1,83 @@
+name: Build mod
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Download Forge MDK
+        run: |
+          curl -L -o mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.3.0/forge-1.20.1-47.3.0-mdk.zip
+          mkdir mdk && unzip -q mdk.zip -d mdk
+          rm -f mdk/gradle.properties
+      - name: Restore project structure and merge
+        run: |
+          python3 - <<'PY'
+          import os, shutil, json
+          EXCL = {'.git', 'mdk'}
+          files = {}
+          for root, dirs, fs in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in EXCL]
+              for f in fs:
+                  files.setdefault(f, []).append(os.path.join(root, f))
+
+          def put(name, dest, cond=None):
+              cands = [p for p in files.get(name, []) if cond is None or cond(p)]
+              if not cands:
+                  print('MISSING', name)
+                  return
+              os.makedirs(os.path.dirname(dest), exist_ok=True)
+              shutil.copy(cands[-1], dest)
+
+          shutil.rmtree('mdk/src', ignore_errors=True)
+          J = 'mdk/src/main/java/dev/kagune/'
+          pk = {
+              '': ['KaguneMod'],
+              'common/': ['CrystalEntity', 'KaguneType', 'ParasiteItem', 'PlayerData'],
+              'net/': ['AnimPacket', 'CooldownPacket', 'CrawlPacket', 'Net', 'Sync', 'SyncPacket', 'UsePacket'],
+              'server/': ['Abilities', 'Passives', 'ServerEvents', 'Util'],
+              'client/': ['ClientData', 'ClientEvents', 'ClientSetup', 'Keys', 'WheelScreen'],
+              'client/render/': ['CrystalRenderer', 'Geo', 'KaguneLayer', 'KaguneRenderer'],
+          }
+          for sub, names in pk.items():
+              for n in names:
+                  put(n + '.java', J + sub + n + '.java')
+
+          A = 'mdk/src/main/resources/assets/kagune/'
+          for t in ['rinkaku', 'ukaku', 'koukaku', 'noro']:
+              for i in range(5):
+                  put(f'{t}_{i}.png', A + f'textures/gui/{t}_{i}.png')
+              put(f'symbol_{t}.png', A + f'textures/gui/symbol_{t}.png')
+              put(f'{t}.png', A + f'textures/entity/{t}.png')
+          put('passive.png', A + 'textures/gui/passive.png')
+          put('teeth.png', A + 'textures/entity/teeth.png')
+          put('parasite.png', A + 'textures/item/parasite.png')
+          put('en_us.json', A + 'lang/en_us.json')
+          put('ru_ru.json', A + 'lang/ru_ru.json')
+          put('mods.toml', 'mdk/src/main/resources/META-INF/mods.toml')
+          put('pack.mcmeta', 'mdk/src/main/resources/pack.mcmeta')
+          for name in ('parasite.json', 'parasite (1).json'):
+              for p in files.get(name, []):
+                  d = json.load(open(p))
+                  if 'parent' in d:
+                      os.makedirs(A + 'models/item', exist_ok=True); shutil.copy(p, A + 'models/item/parasite.json')
+                  elif 'type' in d:
+                      os.makedirs('mdk/src/main/resources/data/kagune/recipes', exist_ok=True)
+                      shutil.copy(p, 'mdk/src/main/resources/data/kagune/recipes/parasite.json')
+          put('gradle.properties', 'mdk/gradle.properties', lambda p: 'mod_id=kagune' in open(p).read())
+          PY
+      - name: Build
+        run: |
+          cd mdk
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kagune-jar
+          path: mdk/build/libs/*.jar
