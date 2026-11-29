@@ -1,0 +1,18 @@
+{
+ "loader": "forge:separate_transforms",
+ "gui_light": "front",
+ "base": {
+  "parent": "kagune:item/coffee_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "kagune:item/coffee_2d"
+  },
+  "fixed": {
+   "parent": "kagune:item/coffee_2d"
+  },
+  "ground": {
+   "parent": "kagune:item/coffee_2d"
+  }
+ }
+}

@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="kagune"
+version="1.1.0"
+displayName="Tokyo Ghoul Kagune"
+description='''
+Четыре типа кагуне: Ринкаку, Укаку, Коукаку и Норо. Предмет «Паразит», колесо способностей, режим передвижения.
+'''
+
+[[dependencies.kagune]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.kagune]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
